@@ -3,7 +3,7 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
     <title>Grand Luxury Sakura Tree</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700;900&family=Playfair+Display:ital,wght@0,400;0,700;1,400&family=Monsieur+La+Doulaise&display=swap" rel="stylesheet">
@@ -31,7 +31,9 @@
     <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
 
     <style>
-      body { margin: 0; background-color: #010a05; overflow: hidden; }
+      html, body { margin: 0; background-color: #010a05; overflow: hidden; overscroll-behavior: none; }
+      body { position: fixed; inset: 0; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+      #root { height: 100vh; height: 100dvh; }
       .font-luxury { font-family: 'Cinzel', serif; }
       .font-body { font-family: 'Playfair Display', serif; }
       .font-script { font-family: 'Monsieur La Doulaise', cursive; }
@@ -393,7 +395,9 @@
                    const dynamicScale = lerp(1.0, perspectiveFactor, effectStrength);
                    vecScale.multiplyScalar(dynamicScale);
               }
-              const zoomedScaleVec = new THREE.Vector3(2.5, 2.5, 2.5); // 2.5x Zoom
+              const photoAspect = state.size.width / Math.max(state.size.height, 1);
+              const zoomScale = photoAspect < 1 ? 1.55 : 2.5;
+              const zoomedScaleVec = new THREE.Vector3(zoomScale, zoomScale, zoomScale);
               vecScale.lerp(zoomedScaleVec, zt);
               groupRef.current.scale.copy(vecScale);
 
@@ -1293,10 +1297,10 @@
           if (model && !loading) requestAnimationFrame(runDetection);
         }, [model, loading, runDetection]);
 
-        const boxStyle = "w-28 h-36 md:w-48 md:h-36 rounded-lg border-[#d4af37]/50 bg-black/90 border overflow-hidden shadow-[0_0_20px_rgba(212,175,55,0.2)]";
+        const boxStyle = "w-24 h-32 md:w-48 md:h-36 rounded-lg border-[#d4af37]/50 bg-black/90 border overflow-hidden shadow-[0_0_20px_rgba(212,175,55,0.2)]";
 
         return (
-          <div className={`fixed bottom-4 right-4 z-50 transition-all duration-500 ${isGuiVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-10 pointer-events-none'}`}>
+          <div className={`fixed bottom-3 right-3 md:bottom-4 md:right-4 z-50 transition-all duration-500 ${isGuiVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-10 pointer-events-none'}`}>
             <div className={`relative ${boxStyle}`}>
                 {cameraError ? (
                    <div className="flex flex-col items-center justify-center h-full text-[#d4af37] p-2 text-center gap-2">
@@ -1573,7 +1577,7 @@
           const aspect = state.size.width / Math.max(state.size.height, 1);
           // Portrait: pull back so the whole tree width fits without cropping.
           const fitDist = aspect < 1
-            ? Math.min(46, Math.max(32, 15.5 / (2 * Math.tan(Math.PI / 8) * aspect)))
+            ? Math.min(48, Math.max(32, 17 / (2 * Math.tan(Math.PI / 8) * aspect)))
             : 32;
           const clamp01 = (x) => Math.max(0, Math.min(1, x));
           const smooth = (x) => { x = clamp01(x); return x * x * (3 - 2 * x); };
@@ -1595,11 +1599,11 @@
               2 * (1 - u) * (p1.y - p0.y) + 2 * u * (p2.y - p1.y),
               2 * (1 - u) * (p1.z - p0.z) + 2 * u * (p2.z - p1.z)
             ).normalize();
-            cam.copy(star).addScaledVector(tangent, -8).add(tmp.set(0, 2.6, 0));
+            cam.copy(star).addScaledVector(tangent, -9.5).add(tmp.set(0, 2.6, 0));
             look.copy(star).add(tmp.set(0, -0.4, 0));
             o.mix = 0;
             o.gather = 0;
-            o.starScale = 1.25;
+            o.starScale = 1.05;
             o.light = 4.5;
           } else if (t < 4.3) {
             // Land at the base with a pulse; camera swings to a low front view.
@@ -1607,7 +1611,7 @@
             star.copy(p2);
             star.y += Math.sin(v * Math.PI) * 0.55 * (1 - v);
             tangent.copy(p2).sub(p1).normalize();
-            cam.copy(p2).addScaledVector(tangent, -8).add(tmp.set(0, 2.6, 0));
+            cam.copy(p2).addScaledVector(tangent, -9.5).add(tmp.set(0, 2.6, 0));
             cam.lerp(tmp.set(0, -3.2, fitDist * 0.85), v);
             look.copy(p2).lerp(tmp.set(0, -6, 0), v);
             o.mix = 0;
@@ -1667,7 +1671,7 @@
       // 7. Scene Controller & Content
       const SceneController = ({ inputRef, groupRef, openingRef }) => {
           const { camera, gl } = useThree();
-          const zoomTarget = useRef(32); 
+          const zoomFactor = useRef(1);
           const currentInput = useRef({ x: 0, y: 0 }); 
           const rotationVelocity = useRef(0.002);
           const wasDetected = useRef(false);
@@ -1676,7 +1680,7 @@
 
           useEffect(() => {
               const onWheel = (e) => {
-                  zoomTarget.current = Math.max(12, Math.min(55, zoomTarget.current + e.deltaY * 0.02));
+                  zoomFactor.current = Math.max(0.45, Math.min(1.7, zoomFactor.current + e.deltaY * 0.0012));
               };
               gl.domElement.addEventListener('wheel', onWheel, { passive: false });
               return () => gl.domElement.removeEventListener('wheel', onWheel);
@@ -1708,11 +1712,17 @@
               currentInput.current.x = lerp(currentInput.current.x, targetX, 4.0 * safeDelta);
               currentInput.current.y = lerp(currentInput.current.y, targetY, 4.0 * safeDelta);
 
-              const camX = currentInput.current.x * 4; 
-              const camY = currentInput.current.y * 2; 
-              const camZ = zoomTarget.current + Math.abs(currentInput.current.x) * 2; 
+              const aspect = state.size.width / Math.max(state.size.height, 1);
+              const portrait = aspect < 1;
+              // Fit the full tree width (17 world units incl. ornaments) in portrait.
+              const fitDist = portrait
+                  ? Math.min(48, Math.max(32, 17 / (2 * Math.tan(Math.PI / 8) * aspect)))
+                  : 32;
+              const camX = currentInput.current.x * (portrait ? 2.2 : 4);
+              const camY = currentInput.current.y * 2;
+              const camZ = fitDist * zoomFactor.current + Math.abs(currentInput.current.x) * 2;
               camera.position.lerp(vec.set(camX, camY, camZ), 4.0 * safeDelta);
-              camera.lookAt(0, 0, 0);
+              camera.lookAt(0, portrait ? -0.8 : 0, 0);
 
               if (groupRef.current) {
                   if (isPinching) {
@@ -2164,17 +2174,17 @@
               setIsSignatureOpen(true);
           }
 
-          const btnClass = "w-12 h-12 rounded-full bg-black/30 backdrop-blur border border-white/20 text-slate-300 hover:bg-white/10 hover:text-white flex items-center justify-center cursor-pointer transition-all active:scale-95";
+          const btnClass = "w-10 h-10 text-base md:w-12 md:h-12 rounded-full bg-black/30 backdrop-blur border border-white/20 text-slate-300 hover:bg-white/10 hover:text-white flex items-center justify-center cursor-pointer transition-all active:scale-95";
 
           return (
-            <div className="relative w-full h-screen bg-black overflow-hidden">
+            <div className="relative w-full h-[100dvh] bg-black overflow-hidden">
               <input type="file" ref={fileInputRef} onChange={handleFileChange} accept="image/*" multiple className="hidden" />
               <input type="file" ref={musicInputRef} onChange={handleMusicFileChange} accept="audio/*,.mp3,.m4a,.wav,.ogg,.flac" className="hidden" />
               
               {isProcessing && <div className="absolute inset-0 z-50 bg-black/90 flex flex-col items-center justify-center text-[#d4af37] font-luxury animate-pulse"><div>LOADING...</div></div>}
 
-              <div className={`absolute top-[5%] w-full text-center pointer-events-none z-0 transition-opacity duration-700 ${(isSignatureOpen || textMode || previewParticleText || openingState !== 'done') ? 'opacity-0' : 'opacity-100'}`}>
-                <h1 className="font-script text-6xl md:text-9xl bg-clip-text text-transparent bg-gradient-to-b from-white to-gray-400 drop-shadow-lg">Merry Christmas</h1>
+              <div className={`absolute top-[3.5%] md:top-[5%] w-full text-center pointer-events-none z-0 transition-opacity duration-700 ${(isSignatureOpen || textMode || previewParticleText || openingState !== 'done') ? 'opacity-0' : 'opacity-100'}`}>
+                <h1 className="font-script text-4xl sm:text-6xl md:text-9xl bg-clip-text text-transparent bg-gradient-to-b from-white to-gray-400 drop-shadow-lg">Merry Christmas</h1>
               </div>
 
               <div className={`absolute inset-0 z-10 transition-opacity duration-700 ${(textMode || previewParticleText) ? 'opacity-0 pointer-events-none' : isSignatureOpen ? 'blur-sm scale-95 opacity-50' : 'opacity-100'}`}>
@@ -2188,7 +2198,7 @@
 
               {isSignatureOpen && (
                   <div className="absolute inset-0 z-40 flex items-center justify-center bg-black/60 backdrop-blur p-4">
-                      <div className="relative bg-[#f8f8f8] p-4 pb-12 w-80 shadow-[0_0_50px_rgba(255,255,255,0.2)] rotate-[-2deg]">
+                      <div className="relative bg-[#f8f8f8] p-4 pb-12 w-[min(80vw,320px)] shadow-[0_0_50px_rgba(255,255,255,0.2)] rotate-[-2deg]">
                           <button onClick={() => setIsSignatureOpen(false)} className="absolute -top-4 -right-4 w-8 h-8 rounded-full bg-black text-white">×</button>
                           <div className="w-full h-64 bg-[#1a1a1a] overflow-hidden relative">
                               {activePhotoUrl ? <img src={activePhotoUrl} className="w-full h-full object-cover" /> : <div className="text-white/40 h-full flex items-center justify-center italic">Your Memory Here</div>}
@@ -2199,7 +2209,7 @@
                   </div>
               )}
 
-              <div className={`absolute top-6 right-6 z-30 flex flex-col gap-4 transition-opacity duration-500 ${(isSignatureOpen || openingState !== 'done') ? 'opacity-0 pointer-events-none' : 'opacity-100'}`}>
+              <div className={`absolute top-4 right-4 md:top-6 md:right-6 z-30 flex flex-col gap-3 md:gap-4 transition-opacity duration-500 ${(isSignatureOpen || openingState !== 'done') ? 'opacity-0 pointer-events-none' : 'opacity-100'}`}>
                   <button onClick={() => setShowCamera(!showCamera)} className={btnClass}>{showCamera ? '📷' : '🚫'}</button>
                   <button onClick={() => fileInputRef.current?.click()} className={btnClass}>⬆️</button>
                   <button onClick={openSignature} className={btnClass}>✍️</button>
@@ -2213,12 +2223,12 @@
               {textMode && !isTextPanelOpen && (
                   <button
                       onClick={exitTextMode}
-                      className="absolute bottom-6 left-4 z-40 px-4 py-2 rounded-full bg-black/50 backdrop-blur border border-white/25 text-slate-200 text-xs tracking-widest hover:bg-white/10 transition-all active:scale-95"
+                      className="absolute bottom-4 left-3 md:bottom-6 md:left-4 z-40 px-3 py-2 md:px-4 rounded-full bg-black/50 backdrop-blur border border-white/25 text-slate-200 text-[11px] md:text-xs tracking-widest hover:bg-white/10 transition-all active:scale-95"
                   >✊ 握拳保持约1秒回到圣诞树</button>
               )}
 
               {isTextPanelOpen && (
-                  <div className="absolute bottom-44 md:bottom-8 left-1/2 -translate-x-1/2 z-40 w-[min(92vw,420px)] bg-black/70 backdrop-blur border border-white/20 rounded-2xl p-4 shadow-[0_0_30px_rgba(255,150,190,0.25)]">
+                  <div className="absolute bottom-36 md:bottom-8 left-1/2 -translate-x-1/2 z-40 w-[min(92vw,420px)] bg-black/70 backdrop-blur border border-white/20 rounded-2xl p-4 shadow-[0_0_30px_rgba(255,150,190,0.25)]">
                       <div className="text-[#ffb7c5] text-xs tracking-widest mb-2">粒子文字 · 比耶 ✌ 显示，握拳保持约1秒 ✊ 回到圣诞树</div>
                       <textarea
                           autoFocus
@@ -2252,17 +2262,17 @@
               {openingState === 'playing' && (
                   <button
                       onClick={finishOpening}
-                      className="absolute bottom-6 right-6 z-50 px-4 py-2 rounded-full bg-black/50 backdrop-blur border border-white/25 text-slate-200 text-xs tracking-widest hover:bg-white/10 transition-all active:scale-95"
+                      className="absolute bottom-5 right-5 md:bottom-6 md:right-6 z-50 px-4 py-2 rounded-full bg-black/50 backdrop-blur border border-white/25 text-slate-200 text-xs tracking-widest hover:bg-white/10 transition-all active:scale-95"
                   >跳过开场</button>
               )}
 
               {openingState === 'ready' && (
                   <div className="absolute inset-0 z-[60] flex flex-col items-center justify-center bg-gradient-to-b from-black/70 via-black/35 to-black/75 px-6 text-center">
-                      <h1 className="font-script text-6xl md:text-8xl bg-clip-text text-transparent bg-gradient-to-b from-white to-gray-400 drop-shadow-lg">Merry Christmas</h1>
+                      <h1 className="font-script text-5xl sm:text-6xl md:text-8xl bg-clip-text text-transparent bg-gradient-to-b from-white to-gray-400 drop-shadow-lg">Merry Christmas</h1>
                       <p className="mt-3 text-[#ffb7c5] text-sm tracking-[0.3em]">星 星 开 场 · 背 景 音 乐</p>
                       <button
                           onClick={handleStartGate}
-                          className="mt-10 px-10 py-3.5 rounded-full bg-[#d4af37] text-black text-base font-bold tracking-widest shadow-[0_0_35px_rgba(212,175,55,0.55)] hover:bg-[#e5c65c] transition-all active:scale-95"
+                          className="mt-8 md:mt-10 px-8 py-3 md:px-10 md:py-3.5 rounded-full bg-[#d4af37] text-black text-sm md:text-base font-bold tracking-widest shadow-[0_0_35px_rgba(212,175,55,0.55)] hover:bg-[#e5c65c] transition-all active:scale-95"
                       >🎄 点击开始</button>
                       {customMusicName ? (
                           <div className="mt-6 flex items-center gap-3 max-w-[86vw]">
