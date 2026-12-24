@@ -2076,9 +2076,19 @@
             }
           }, [musicOn, startMusic]);
 
-          // Restore the user's music from a previous visit.
+          // Restore the user's music from a previous visit. One-time migration:
+          // the built-in song is now the default, so a custom file stored by an
+          // older version is cleared once instead of overriding it. Music the
+          // user adds from now on still takes priority as before.
           useEffect(() => {
             let cancelled = false;
+            let migrated = false;
+            try { migrated = localStorage.getItem('bgm-default-builtin-v1') === '1'; } catch (e) {}
+            if (!migrated) {
+              try { localStorage.setItem('bgm-default-builtin-v1', '1'); } catch (e) {}
+              idbMusic('delete').catch(() => {});
+              return () => { cancelled = true; };
+            }
             idbMusic('get').then((saved) => {
               if (cancelled || !saved || !saved.blob) return;
               customMusicUrlRef.current = URL.createObjectURL(saved.blob);
